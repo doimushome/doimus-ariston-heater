@@ -1,0 +1,111 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Heater name",
+        "type": "string",
+        "default": "Ariston Heater",
+        "description": "The name shown in the app."
+      },
+      "signIn": {
+        "type": "web_login",
+        "title": "Sign in with Ariston NET",
+        "description": "Sign in to your Ariston NET account. Your password is used only to sign in and then forgotten — it is never saved on this hub.",
+        "buttonLabel": "Sign in with Ariston NET",
+        "doneLabel": "Signed in",
+        "action": "ariston.login",
+        "statusAction": "ariston.status",
+        "submitLabel": "Sign in",
+        "helpUrl": "https://www.ariston-net.remotethermo.com",
+        "fields": [
+          { "name": "username", "label": "E-mail", "type": "text", "placeholder": "you@example.com", "autocomplete": "username" },
+          { "name": "password", "label": "Password", "type": "password", "autocomplete": "current-password" }
+        ]
+      },
+      "gateway": {
+        "title": "Heater code (optional)",
+        "type": "string",
+        "advanced": true,
+        "description": "Only if your heater is not found automatically. Leave empty in almost every case."
+      },
+      "pollInterval": {
+        "title": "How often to check for updates (minutes)",
+        "type": "number",
+        "default": 1800,
+        "minimum": 300,
+        "advanced": true,
+        "description": "How often the app refreshes the temperature while the heater is idle. The default (30 minutes) is fine for almost everyone."
+      },
+      "minTemp": {
+        "title": "Lowest temperature you can set (°C)",
+        "type": "number",
+        "default": 40,
+        "minimum": 1,
+        "maximum": 80,
+        "advanced": true,
+        "description": "The minimum the + / − buttons allow."
+      },
+      "maxTemp": {
+        "title": "Highest temperature you can set (°C)",
+        "type": "number",
+        "default": 65,
+        "minimum": 2,
+        "maximum": 80,
+        "advanced": true,
+        "description": "The maximum the + / − buttons allow."
+      },
+      "maxTempGreen": {
+        "title": "Highest temperature in Eco mode (°C)",
+        "type": "number",
+        "default": 53,
+        "minimum": 2,
+        "maximum": 80,
+        "advanced": true,
+        "description": "Eco is the energy-saving mode. Ariston limits it to about 53°C, so this rarely needs changing."
+      },
+      "smartDeadband": {
+        "title": "Smart savings: how close is close enough (°C)",
+        "type": "number",
+        "default": 2,
+        "minimum": 0.5,
+        "maximum": 5,
+        "advanced": true,
+        "description": "With Smart savings on, Boost heating stops once the tank is within this many degrees of the target."
+      },
+      "smartWinterTarget": {
+        "title": "Smart savings target in cold weather (°C)",
+        "type": "number",
+        "default": 56,
+        "minimum": 40,
+        "maximum": 65,
+        "advanced": true,
+        "description": "The temperature Smart savings aims for when it is cold outside, so there is always enough hot water."
+      },
+      "smartSummerTarget": {
+        "title": "Smart savings target in warm weather (°C)",
+        "type": "number",
+        "default": 53,
+        "minimum": 40,
+        "maximum": 65,
+        "advanced": true,
+        "description": "The temperature Smart savings aims for when it is warm outside — enough for showers, without wasting energy."
+      },
+      "smartWinterThreshold": {
+        "title": "Cold outside below (°C)",
+        "type": "number",
+        "default": 10,
+        "advanced": true,
+        "description": "Below this outside temperature, Smart savings uses the cold-weather target. Needs an outside temperature sensor on the hub."
+      },
+      "debug": {
+        "title": "Detailed technical log",
+        "type": "boolean",
+        "default": false,
+        "advanced": true,
+        "description": "Only for troubleshooting a problem with support. Leave off normally."
+      }
+    },
+    "required": ["username", "password"]
+  }
+}

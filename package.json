@@ -1,0 +1,26 @@
+{
+  "name": "doimus-ariston-heater",
+  "version": "0.1.0",
+  "description": "Doimus plugin for Ariston Velis/Lydos water heaters (Ariston NET)",
+  "license": "MIT",
+  "author": "Matteo Crippa",
+  "main": "index.js",
+  "doimus": {
+    "type": "native",
+    "test_action": "testConfig",
+    "actions": [
+      {
+        "name": "ariston.login",
+        "label": "Sign in with Ariston NET",
+        "scope": "plugin"
+      }
+    ]
+  },
+  "dependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/doimushome/doimus-ariston-heater.git"
+  },
+  "bugs": "https://github.com/doimushome/doimus-ariston-heater/issues",
+  "homepage": "https://github.com/doimushome/doimus-ariston-heater#readme"
+}
