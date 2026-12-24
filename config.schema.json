@@ -64,40 +64,6 @@
         "advanced": true,
         "description": "Eco is the energy-saving mode. Ariston limits it to about 53°C, so this rarely needs changing."
       },
-      "smartDeadband": {
-        "title": "Smart savings: how close is close enough (°C)",
-        "type": "number",
-        "default": 2,
-        "minimum": 0.5,
-        "maximum": 5,
-        "advanced": true,
-        "description": "With Smart savings on, Boost heating stops once the tank is within this many degrees of the target."
-      },
-      "smartWinterTarget": {
-        "title": "Smart savings target in cold weather (°C)",
-        "type": "number",
-        "default": 56,
-        "minimum": 40,
-        "maximum": 65,
-        "advanced": true,
-        "description": "The temperature Smart savings aims for when it is cold outside, so there is always enough hot water."
-      },
-      "smartSummerTarget": {
-        "title": "Smart savings target in warm weather (°C)",
-        "type": "number",
-        "default": 53,
-        "minimum": 40,
-        "maximum": 65,
-        "advanced": true,
-        "description": "The temperature Smart savings aims for when it is warm outside — enough for showers, without wasting energy."
-      },
-      "smartWinterThreshold": {
-        "title": "Cold outside below (°C)",
-        "type": "number",
-        "default": 10,
-        "advanced": true,
-        "description": "Below this outside temperature, Smart savings uses the cold-weather target. Needs an outside temperature sensor on the hub."
-      },
       "debug": {
         "title": "Detailed technical log",
         "type": "boolean",

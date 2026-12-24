@@ -1,31 +1,5 @@
-const fs = require("fs");
-const path = require("path");
 const { AristonClient, isTruthy } = require("./client");
 const { dataDir } = require("./storage");
-const smart = require("./smart");
-
-function smartStateFile() {
-  return path.join(dataDir(), "data", "persist", "ariston-smart.json");
-}
-function loadSmartFlag() {
-  try {
-    const txt = fs.readFileSync(smartStateFile(), "utf8");
-    const parsed = JSON.parse(txt);
-    if (parsed && typeof parsed.smart === "boolean") return parsed.smart;
-  } catch (e) {}
-  return null;
-}
-function saveSmartFlag(val) {
-  try {
-    const dir = path.dirname(smartStateFile());
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const tmp = smartStateFile() + ".tmp";
-    fs.writeFileSync(tmp, JSON.stringify({ smart: !!val }), { encoding: "utf8", mode: 0o600 });
-    fs.renameSync(tmp, smartStateFile());
-  } catch (e) {
-    if (log) log("warn", "Failed to persist smart flag: " + (e && e.message));
-  }
-}
 
 // Water-heater operating modes per API variant. Values follow the reverse-
 // engineered Ariston NET Velis API:
@@ -38,7 +12,7 @@ const MODES = {
 };
 
 function currentMaxTemp() {
-  return smart.currentMaxTemp(cached, maxTemp, maxTempGreen);
+  return cached && cached.green ? Math.min(maxTemp, maxTempGreen) : maxTemp;
 }
 
 function modeValues(variant) {
@@ -66,14 +40,6 @@ let debug = false;
 let minTemp = 40;
 let maxTemp = 65;
 let maxTempGreen = 53;
-let smartMode = false;
-let smartDeadband = 2;
-let smartWinterTarget = 56;
-let smartSummerTarget = 53;
-let smartWinterThreshold = 10; // outside temp below this => winter bias
-let smartLastSwitch = 0;
-let smartWasWinter = false;
-let outsideTemp = null;
 function defaultCached() {
   return {
     power: false,
@@ -106,7 +72,7 @@ let variant = null;
 let pollInterval = 1800;
 
 function buildCapabilities() {
-  const caps = ["power", "target_temp", "heating_state", "mode", "smart"];
+  const caps = ["power", "target_temp", "heating_state", "mode"];
   const m = modeValues(variant);
   if (m.boost !== undefined) caps.push("boost");
   if (m.imemory !== undefined) caps.push("imemory");
@@ -141,7 +107,6 @@ function buildDescriptor() {
     },
     { type: "value", key: "mode_label", label: "Mode", format: "raw" },
     { type: "toggle", key: "power", label: "Power" },
-    { type: "toggle", key: "smart", label: "Smart savings" },
   ];
   if (hasShowers) {
     rows.push({
@@ -180,7 +145,6 @@ function currentStateSnapshot() {
     boost: !!cached.boost,
     imemory: !!cached.imemory,
     green: !!cached.green,
-    smart: !!smartMode,
   };
   if (hasShowers) {
     state.available_showers = cached.avShw ?? 0;
@@ -230,13 +194,6 @@ function applyConfig(cfg) {
   minTemp = Math.max(1, Number(cfg.minTemp ?? 40));
   maxTemp = Math.max(minTemp + 1, Number(cfg.maxTemp ?? 65));
   maxTempGreen = Math.max(minTemp + 1, Number(cfg.maxTempGreen ?? 53));
-  const savedSmartMode = loadSmartFlag();
-  smartMode = smart.initialSmartMode(savedSmartMode, cfg.smartMode);
-  if (savedSmartMode === null && smartMode) saveSmartFlag(true);
-  smartDeadband = Math.max(0.5, Number(cfg.smartDeadband ?? 2));
-  smartWinterTarget = Math.max(minTemp, Math.min(maxTemp, Number(cfg.smartWinterTarget ?? 56)));
-  smartSummerTarget = Math.max(minTemp, Math.min(maxTempGreen, Number(cfg.smartSummerTarget ?? 53)));
-  smartWinterThreshold = Number(cfg.smartWinterThreshold ?? 10);
   pollInterval = Math.max(300, Number(cfg.pollInterval) || 1800);
   debug = !!cfg.debug;
 
@@ -266,26 +223,6 @@ module.exports = {
     log = (level, msg) => api.log(level, `[Ariston] ${msg}`);
 
     applyConfig(cfg);
-
-    // Subscribe to cross-device events to capture outside temperature from any
-    // weather/outdoor device that pushes temperature updates (best-effort).
-    try {
-      api.subscribeDeviceEvents();
-      api.onDeviceEvent((ev) => {
-        if (!ev || !ev.state || ev.sourcePluginId === "ariston-heater") return;
-        const st = ev.state;
-        if (typeof st.temperature !== "number") return;
-        const name = String(ev.name || "").toLowerCase();
-        const type = String(ev.type || "").toLowerCase();
-        // Only treat the hub's Weather virtual sensor (or a device explicitly
-        // named as weather/outdoor) as the outside temperature source.
-        if (!/weather|outdoor|outside|ambient/.test(name + " " + type)) return;
-        outsideTemp = st.temperature;
-        if (debug) log("debug", "Outside temp update: " + outsideTemp + " from " + (ev.name || ev.deviceId));
-      });
-    } catch (e) {
-      log("warn", "Device-event subscription unavailable: " + (e && e.message));
-    }
 
     // Setup-time connection test: signs in with the config the plugin holds and
     // counts the account's plants. A wrong password (or a 2FA-gated account) is
@@ -348,9 +285,6 @@ module.exports = {
         case "green":
           setModeToggle("green", isTruthy(value));
           break;
-        case "smart":
-          setSmartMode(isTruthy(value));
-          break;
         case "mode":
           setMode(Number(value));
           break;
@@ -386,7 +320,6 @@ module.exports = {
     registeredVariant = null;
     registeredForShowers = false;
     cached = defaultCached();
-    outsideTemp = null;
 
     applyConfig(cfg);
     registerDevice();
@@ -471,7 +404,6 @@ async function refresh(plantId, variant) {
         if (debug) log("debug", "Plant data: " + JSON.stringify(data));
         updateState(data);
         consecutiveFailures = 0;
-        if (smartMode) runSmartControl();
       } else {
         consecutiveFailures++;
         log(
@@ -696,18 +628,6 @@ async function setMode(newMode) {
   );
 }
 
-async function setSmartMode(on) {
-  smartMode = !!on;
-  saveSmartFlag(smartMode);
-  if (apiRef && deviceId) {
-    apiRef.updateDeviceState(deviceId, { smart: smartMode });
-  }
-  if (smartMode && client && plantId && variant) {
-    try { await runSmartControl(); } catch (e) { if (log) log("warn", "Smart control failed: " + (e && e.message)); }
-  }
-  if (log) log("info", "Smart mode: " + (smartMode ? "ON" : "OFF"));
-}
-
 function syncModeFlags(mode) {
   const m = modeValues(variant);
   cached.mode = mode;
@@ -725,57 +645,6 @@ function restoreMode(mode) {
     imemory: cached.imemory,
     green: cached.green,
   });
-}
-
-// Smart controller: cold outside => warmer target (more/longer hot water).
-// Green (cheap heat pump) serves targets up to its cap, iMemory the higher
-// winter target; Boost only for a large daytime deficit.
-async function runSmartControl() {
-  if (!client || !plantId || !variant) return;
-  if (cached.temperature === null || cached.target_temp === null) return;
-
-  const now = Date.now();
-  const hour = new Date().getHours();
-  const isNight = hour >= 22 || hour < 6;
-
-  const { desired: desiredTarget, winter } = smart.decideTarget({
-    outsideTemp,
-    wasWinter: smartWasWinter,
-    month: null, // no hemisphere assumption; outside temp is the location-aware signal
-    smartWinterTarget,
-    smartSummerTarget,
-    smartWinterThreshold,
-    minTemp,
-    maxTemp,
-  });
-
-  smartWasWinter = winter;
-  const gap = desiredTarget - (cached.temperature || 0);
-
-  const m = modeValues(variant);
-  // Green caps the setpoint, so it can only serve targets at or below the cap.
-  const canGreen = desiredTarget <= maxTempGreen;
-  const wantMode = smart.decideMode({
-    gap, isNight, m, cachedMode: cached.mode, canGreen, holdGap: smartDeadband,
-    showersLow: cached.avShw === null || cached.avShw <= 1,
-  });
-  if (debug) {
-    log("debug", "Smart: temp=" + cached.temperature + " target=" + desiredTarget + " outside=" + outsideTemp +
-      " showers=" + cached.avShw + " mode " + cached.mode + " -> " + wantMode);
-  }
-
-  // Leaving Green for an unreachable target skips the dwell: staying is wrong.
-  const canSwitch = (cached.green && !canGreen) || smart.dwellElapsed(smartLastSwitch, now, 10 * 60 * 1000);
-
-  // Mode first: the setpoint is clamped to the cap of the mode in effect.
-  if (wantMode !== null && wantMode !== undefined && wantMode !== cached.mode && canSwitch) {
-    smartLastSwitch = now;
-    await setMode(wantMode).catch((e) => log("warn", "Smart mode switch failed: " + (e && e.message)));
-  }
-
-  if (cached.target_temp !== desiredTarget) {
-    await setTargetTemp(desiredTarget).catch(() => {});
-  }
 }
 
 async function applyWithRollback(fn, optimisticState, rollbackState) {
