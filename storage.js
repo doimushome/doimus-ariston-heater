@@ -47,12 +47,13 @@ class VariantStorage {
     } catch (e) { this.log.warn("Failed to save cache:", e.message); }
   }
 
+  // Both accessors can rely on `cache.variants`: the constructor seeds it and
+  // _load() only accepts a file that carries an object there.
   getVariant(plantId) {
-    return (this.cache.variants && this.cache.variants[plantId]) || null;
+    return this.cache.variants[plantId] || null;
   }
 
   async setVariant(plantId, variant) {
-    if (!this.cache.variants) this.cache.variants = {};
     this.cache.variants[plantId] = { variant, updatedAt: new Date().toISOString() };
     await this._save();
   }

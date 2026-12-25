@@ -19,6 +19,13 @@ function modeValues(variant) {
   return MODES[variant] || { program: 5 };
 }
 
+// Describes a probed account: how many devices its plant list holds.
+async function probeAccount(probe) {
+  const plants = await probe.listPlants();
+  const count = Array.isArray(plants) ? plants.length : 0;
+  return `Signed in — ${count} device${count === 1 ? "" : "s"}`;
+}
+
 function probeClient(username, password) {
   return new AristonClient({
     username,
@@ -241,10 +248,9 @@ module.exports = {
         const probe = probeClient(username, password);
         try {
           await probe.init();
-          const plants = await probe.listPlants();
-          const count = Array.isArray(plants) ? plants.length : 0;
+          const summary = await probeAccount(probe);
           scheduleRestart();
-          return { ok: true, message: `Signed in — ${count} device${count === 1 ? "" : "s"} found.` };
+          return { ok: true, message: `${summary} found.` };
         } catch (err) {
           return { ok: false, message: `Ariston sign-in failed: ${err.message || err}` };
         }
@@ -256,12 +262,7 @@ module.exports = {
       }
       const probe = probeClient(testCfg.username, testCfg.password);
       try {
-        const plants = await probe.listPlants();
-        const count = Array.isArray(plants) ? plants.length : 0;
-        return {
-          ok: true,
-          message: `Signed in — ${count} device${count === 1 ? "" : "s"}`,
-        };
+        return { ok: true, message: await probeAccount(probe) };
       } catch (err) {
         return { ok: false, message: err.message || String(err) };
       }
@@ -340,7 +341,6 @@ module.exports = {
       refreshTimer = null;
     }
     stopPollTimer();
-    retryTimer = null;
     refreshInFlight = null;
     client = null;
   },
@@ -650,8 +650,7 @@ function restoreMode(mode) {
 async function applyWithRollback(fn, optimisticState, rollbackState) {
   optimisticState();
   try {
-    await client.login();
-    // initialize() has already resolved the plant and its variant.
+    // Every client setter signs in itself; initialize() resolved both ids.
     if (!plantId) throw new Error("Cannot resolve plant ID");
     if (!variant) throw new Error("Cannot resolve variant");
 

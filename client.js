@@ -25,6 +25,10 @@ function isTruthy(value) {
   return value == 1 || value === "true";
 }
 
+function ok(res) {
+  return res.status >= 200 && res.status < 300;
+}
+
 class AristonClient {
   constructor(opts = {}) {
     this.username = opts.username;
@@ -33,7 +37,6 @@ class AristonClient {
     this.debug = !!opts.debug;
     this.token = null;
     this.loginPromise = null;
-    this.baseURL = API_BASE;
     this.cacheDir = opts.cacheDir || null;
 
     this.storage = new VariantStorage(opts.cacheDir, this.log);
@@ -75,7 +78,7 @@ class AristonClient {
 
     let res;
     try {
-      res = await fetch(this.baseURL + url, {
+      res = await fetch(API_BASE + url, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
@@ -147,12 +150,7 @@ class AristonClient {
     // vendor (it now answers 404), so it is kept only as a fallback.
     for (const p of ["velis/plants", "velis/medPlants"]) {
       const res = await this._request("GET", p);
-      if (
-        res.status >= 200 &&
-        res.status < 300 &&
-        Array.isArray(res.data) &&
-        res.data.length > 0
-      ) {
+      if (ok(res) && Array.isArray(res.data) && res.data.length > 0) {
         return res.data;
       }
     }
@@ -178,12 +176,7 @@ class AristonClient {
       try {
         const url = "velis/" + variant + "/" + encodeURIComponent(plantId);
         const res = await this._request("GET", url);
-        if (
-          res.status >= 200 &&
-          res.status < 300 &&
-          res.data &&
-          typeof res.data === "object"
-        ) {
+        if (ok(res) && res.data && typeof res.data === "object") {
           if (
             res.data.temp !== undefined ||
             res.data.reqTemp !== undefined ||
@@ -208,7 +201,7 @@ class AristonClient {
     await this.login();
     const url = "velis/" + variant + "/" + encodeURIComponent(plantId);
     const res = await this._request("GET", url);
-    if (res.status >= 200 && res.status < 300) {
+    if (ok(res)) {
       if (!res.data || typeof res.data !== "object") return null;
       return this._parsePlantData(res.data, variant);
     }
@@ -227,7 +220,7 @@ class AristonClient {
       old: oldTemp,
       new: newTemp,
     });
-    return res.status >= 200 && res.status < 300;
+    return ok(res);
   }
 
   async setPower(plantId, variant, on) {
@@ -235,7 +228,7 @@ class AristonClient {
     const url =
       "velis/" + variant + "/" + encodeURIComponent(plantId) + "/switch";
     const res = await this._request("POST", url, on);
-    return res.status >= 200 && res.status < 300;
+    return ok(res);
   }
 
   async setMode(plantId, variant, mode) {
@@ -243,7 +236,7 @@ class AristonClient {
     const url =
       "velis/" + variant + "/" + encodeURIComponent(plantId) + "/mode";
     const res = await this._request("POST", url, { new: mode });
-    return res.status >= 200 && res.status < 300;
+    return ok(res);
   }
 
   _parsePlantData(raw, variant) {

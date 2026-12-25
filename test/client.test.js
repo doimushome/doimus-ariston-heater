@@ -14,7 +14,6 @@ async function staleTokenCase(status) {
     logins++;
     client.token = "fresh";
   };
-  client._fetch = null;
   global.fetch = async (url, opts) => {
     calls.push({ url, token: opts.headers["ar.authToken"] });
     return {
