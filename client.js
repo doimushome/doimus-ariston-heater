@@ -211,6 +211,28 @@ class AristonClient {
     return null;
   }
 
+  // DHW consumption sequences: p=1 last 24h, p=2 last 7 days, p=3 daily
+  // history, p=4 completed calendar months. `usages` selects the series: "Dhw"
+  // is the total energy; hybrids use "DhwHeatingPumpElec,DhwResistorElec".
+  async getConsumption(plantId, usages = "Dhw") {
+    await this.login();
+    const url =
+      "remote/reports/" + encodeURIComponent(plantId) + "/consSequencesApi8?usages=" + usages;
+    const res = await this._request("GET", url);
+    if (ok(res) && Array.isArray(res.data)) return res.data;
+    if (res.status === 429 || res.status >= 500) {
+      this.log.warn("Consumption report temporarily unavailable");
+    }
+    return null;
+  }
+
+  async findPlant(plantId) {
+    const plants = await this.listPlants();
+    return (
+      plants.find((p) => (p.gw || p.gateway || p.id || p.plantId) === plantId) || null
+    );
+  }
+
   async setTemperature(plantId, variant, oldTemp, newTemp) {
     await this.login();
     const url =

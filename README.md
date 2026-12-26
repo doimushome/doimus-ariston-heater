@@ -23,6 +23,16 @@ optimisation of its own.
 | `maxTempGreen` | number | `53` | Maximum target temperature in Green (eco) mode (°C) |
 | `debug` | boolean | `false` | Enable debug logging |
 
+## Consumption
+
+When the cloud reports metering, the plugin publishes the cumulative `energy`
+counter (completed months plus the daily series up to yesterday) and the
+current month's usage. It reads `consSequencesApi8` with `usages=Dhw` (total
+energy, `k=2`); Lydos Hybrid and Nuos Split heaters report the heating pump and
+resistor electricity separately (`k=8`, `k=9`) and are read with
+`usages=DhwHeatingPumpElec,DhwResistorElec`, summed. The hub turns the counter
+into daily/monthly consumption like any other energy device.
+
 ## Smart optimisation
 
 Weather-aware targets and heating-mode optimisation are not done by this plugin.
@@ -48,6 +58,8 @@ The heater is registered as a `water_heater` device.
 | `available_showers` | number | Showers available now (read-only, when reported) |
 | `max_showers` | number | Total shower capacity (read-only, when reported) |
 | `min_target_temp` / `max_target_temp` | number | Setpoint bounds used by the stepper UI |
+| `energy` | number (kWh) | Cumulative consumption counter (when metering reports it) |
+| `month_to_date_kwh` | number (kWh) | Consumption in the current calendar month (when metering reports it) |
 
 ## License
 

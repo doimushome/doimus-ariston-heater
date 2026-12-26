@@ -5,6 +5,9 @@
   "license": "MIT",
   "author": "Matteo Crippa",
   "main": "index.js",
+  "scripts": {
+    "test": "node test/client.test.js && node test/consumption.test.js"
+  },
   "doimus": {
     "type": "native",
     "test_action": "testConfig",

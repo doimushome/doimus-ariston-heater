@@ -1,4 +1,5 @@
 const { AristonClient, isTruthy } = require("./client");
+const { parseConsumption } = require("./consumption");
 const { dataDir } = require("./storage");
 
 // Water-heater operating modes per API variant. Values follow the reverse-
@@ -60,22 +61,27 @@ function defaultCached() {
     green: false,
     avShw: null,
     maxAvShw: null,
+    energy: null,
+    month_to_date_kwh: null,
   };
 }
 let cached = defaultCached();
 let hasShowers = false;
+let hasConsumption = false;
 let apiRef = null;
 let log = null;
 
 // Registration bookkeeping — the UI descriptor and capabilities depend on the
 // discovered variant, so we re-register once the variant is known and whenever
-// the device starts reporting available-showers data.
+// the device starts reporting available-showers or consumption data.
 let registeredVariant = null;
 let registeredForShowers = false;
+let registeredForConsumption = false;
 
 // Polling state
 let plantId = null;
 let variant = null;
+let wheType = null;
 let pollInterval = 1800;
 
 function buildCapabilities() {
@@ -84,6 +90,7 @@ function buildCapabilities() {
   if (m.boost !== undefined) caps.push("boost");
   if (m.imemory !== undefined) caps.push("imemory");
   if (m.green !== undefined) caps.push("green");
+  if (hasConsumption) caps.push("energy");
   return caps;
 }
 
@@ -136,6 +143,14 @@ function buildDescriptor() {
   if (m.boost !== undefined) rows.push({ type: "toggle", key: "boost", label: "Boost" });
   if (m.imemory !== undefined) rows.push({ type: "toggle", key: "imemory", label: "Comfort" });
   if (m.green !== undefined) rows.push({ type: "toggle", key: "green", label: "Eco" });
+  if (hasConsumption) {
+    rows.push({
+      type: "value",
+      key: "month_to_date_kwh",
+      label: "This month",
+      unit: "kWh",
+    });
+  }
   return { sections: [{ title: "Water heater", rows }] };
 }
 
@@ -157,6 +172,10 @@ function currentStateSnapshot() {
     state.available_showers = cached.avShw ?? 0;
     state.max_showers = cached.maxAvShw ?? 0;
   }
+  if (hasConsumption) {
+    state.energy = cached.energy ?? 0;
+    state.month_to_date_kwh = cached.month_to_date_kwh ?? 0;
+  }
   return state;
 }
 
@@ -173,9 +192,11 @@ function registerDevice() {
 
 function syncRegistration() {
   const needShowers = hasShowers && !registeredForShowers;
-  if (variant !== registeredVariant || needShowers) {
+  const needConsumption = hasConsumption && !registeredForConsumption;
+  if (variant !== registeredVariant || needShowers || needConsumption) {
     registeredVariant = variant;
     registeredForShowers = hasShowers;
+    registeredForConsumption = hasConsumption;
     registerDevice();
   }
 }
@@ -317,9 +338,12 @@ module.exports = {
     refreshInFlight = null;
     plantId = null;
     variant = null;
+    wheType = null;
     hasShowers = false;
+    hasConsumption = false;
     registeredVariant = null;
     registeredForShowers = false;
+    registeredForConsumption = false;
     cached = defaultCached();
 
     applyConfig(cfg);
@@ -381,6 +405,13 @@ async function initialize() {
     variant = await client.discoverVariant(plantId);
     log("info", "Using variant: " + variant);
 
+    try {
+      const plant = await client.findPlant(plantId);
+      wheType = plant ? Number(plant.wheType) : null;
+    } catch (e) {
+      if (debug) log("debug", "Plant info unavailable: " + (e.message || e));
+    }
+
     // Re-register with the variant-aware capabilities + UI descriptor.
     syncRegistration();
 
@@ -404,6 +435,7 @@ async function refresh(plantId, variant) {
         if (debug) log("debug", "Plant data: " + JSON.stringify(data));
         updateState(data);
         consecutiveFailures = 0;
+        await refreshConsumption(plantId);
       } else {
         consecutiveFailures++;
         log(
@@ -443,6 +475,43 @@ async function refresh(plantId, variant) {
   })();
 
   return refreshInFlight;
+}
+
+async function refreshConsumption(plantId) {
+  try {
+    // Lydos Hybrid (2) and Nuos Split (4) report the heat-pump and resistor
+    // electricity separately; the other water heaters report DHW total energy.
+    const usages =
+      wheType === 2 || wheType === 4 ? "DhwHeatingPumpElec%2CDhwResistorElec" : "Dhw";
+    const sequences = await client.getConsumption(plantId, usages);
+    if (sequences) updateConsumption(sequences);
+  } catch (e) {
+    // Consumption is supplementary: a failed report must not fail the poll.
+    if (debug) log("debug", "Consumption fetch failed: " + (e.message || e));
+  }
+}
+
+function updateConsumption(sequences) {
+  const parsed = parseConsumption(sequences, new Date());
+  // A zeroed series is the cloud's placeholder until it has genuine metering
+  // data; publishing 0 would anchor the hub's energy baseline at 0 and make it
+  // count the whole history as one day's consumption once data appears.
+  if (parsed.lifetimeKwh <= 0) return;
+
+  hasConsumption = true;
+  const updates = {};
+  if (cached.energy !== parsed.lifetimeKwh) {
+    cached.energy = parsed.lifetimeKwh;
+    updates.energy = parsed.lifetimeKwh;
+  }
+  if (cached.month_to_date_kwh !== parsed.monthToDateKwh) {
+    cached.month_to_date_kwh = parsed.monthToDateKwh;
+    updates.month_to_date_kwh = parsed.monthToDateKwh;
+  }
+  if (Object.keys(updates).length > 0) {
+    apiRef.updateDeviceState(deviceId, updates);
+  }
+  syncRegistration();
 }
 
 function updateState(data) {
