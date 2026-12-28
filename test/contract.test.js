@@ -20,6 +20,7 @@ async function registrationContract() {
   };
 
   const registered = [];
+  const updates = [];
   const cfg = { username: "u", password: "p", pollInterval: 1800 };
   const api = {
     log() {},
@@ -31,7 +32,9 @@ async function registrationContract() {
     registerDevice(d) {
       registered.push(d);
     },
-    updateDeviceState() {},
+    updateDeviceState(id, state) {
+      updates.push({ id, state });
+    },
   };
 
   try {
@@ -55,6 +58,14 @@ async function registrationContract() {
     assert(
       powerRow && powerRow.key === "on",
       "Power toggle targets the `on` key",
+    );
+    assert(
+      updates.some(
+        (u) =>
+          Array.isArray(u.state._remove_state) &&
+          u.state._remove_state.includes("power"),
+      ),
+      "clears the legacy boolean `power` state key on registration",
     );
 
     // Let initialize() settle its offline rejection before clearing the retry timer.

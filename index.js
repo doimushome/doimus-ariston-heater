@@ -188,6 +188,10 @@ function registerDevice() {
     state: currentStateSnapshot(),
     metadata: { ui: buildDescriptor(), icon: "thermostat" },
   });
+  // Clear the legacy boolean `power` key from older registrations: the hub
+  // preserves state keys a plugin stops sending, and a leftover `power` makes
+  // the app treat the heater as a mains breaker.
+  apiRef.updateDeviceState(deviceId, { _remove_state: ["power"] });
 }
 
 function syncRegistration() {
