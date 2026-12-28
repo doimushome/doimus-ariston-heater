@@ -63,9 +63,10 @@ async function registrationContract() {
       updates.some(
         (u) =>
           Array.isArray(u.state._remove_state) &&
-          u.state._remove_state.includes("power"),
+          u.state._remove_state.includes("power") &&
+          u.state._remove_state.includes("smart"),
       ),
-      "clears the legacy boolean `power` state key on registration",
+      "clears the legacy `power` and `smart` state keys on registration",
     );
 
     // Let initialize() settle its offline rejection before clearing the retry timer.

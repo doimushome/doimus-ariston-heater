@@ -188,10 +188,11 @@ function registerDevice() {
     state: currentStateSnapshot(),
     metadata: { ui: buildDescriptor(), icon: "thermostat" },
   });
-  // Clear the legacy boolean `power` key from older registrations: the hub
-  // preserves state keys a plugin stops sending, and a leftover `power` makes
-  // the app treat the heater as a mains breaker.
-  apiRef.updateDeviceState(deviceId, { _remove_state: ["power"] });
+  // Clear legacy state keys the hub preserved when the plugin stopped sending
+  // them: boolean `power` (now `on`, and reserved for watts) and `smart`
+  // (moved to the Adaptive Water Heater intelligence). Leftover keys render as
+  // raw rows in the app and mislead its device heuristics.
+  apiRef.updateDeviceState(deviceId, { _remove_state: ["power", "smart"] });
 }
 
 function syncRegistration() {
