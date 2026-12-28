@@ -49,7 +49,7 @@ The heater is registered as a `water_heater` device.
 |------------|------|-------------|
 | `on` | boolean | Heater on/off (writable) |
 | `target_temp` | number (°C) | Target temperature setpoint (writable) |
-| `mode` | number | Operating mode: iMemory/Green/Program/Boost (writable) |
+| `mode_label` | string | Current operating mode, plain-language label (read-only) |
 | `boost` | boolean | Boost mode active (writable) |
 | `imemory` | boolean | iMemory mode active (writable) |
 | `green` | boolean | Green mode active (writable) |

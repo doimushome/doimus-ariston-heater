@@ -85,7 +85,7 @@ let wheType = null;
 let pollInterval = 1800;
 
 function buildCapabilities() {
-  const caps = ["on", "target_temp", "heating_state", "mode"];
+  const caps = ["on", "target_temp", "heating_state"];
   const m = modeValues(variant);
   if (m.boost !== undefined) caps.push("boost");
   if (m.imemory !== undefined) caps.push("imemory");
@@ -162,7 +162,6 @@ function currentStateSnapshot() {
     target_temp: cached.target_temp ?? minTemp,
     min_target_temp: minTemp,
     max_target_temp: currentMaxTemp(),
-    mode: cached.mode ?? 0,
     mode_label: modeLabel(cached.mode ?? 0, modeValues(variant)),
     boost: !!cached.boost,
     imemory: !!cached.imemory,
@@ -189,10 +188,13 @@ function registerDevice() {
     metadata: { ui: buildDescriptor(), icon: "thermostat" },
   });
   // Clear legacy state keys the hub preserved when the plugin stopped sending
-  // them: boolean `power` (now `on`, and reserved for watts) and `smart`
-  // (moved to the Adaptive Water Heater intelligence). Leftover keys render as
-  // raw rows in the app and mislead its device heuristics.
-  apiRef.updateDeviceState(deviceId, { _remove_state: ["power", "smart"] });
+  // them: boolean `power` (now `on`, and reserved for watts), `smart` (moved to
+  // the Adaptive Water Heater intelligence) and raw numeric `mode` (now shown
+  // via `mode_label`). Leftover keys render as raw rows in the app and mislead
+  // its device heuristics.
+  apiRef.updateDeviceState(deviceId, {
+    _remove_state: ["power", "smart", "mode"],
+  });
 }
 
 function syncRegistration() {
@@ -311,9 +313,6 @@ module.exports = {
           break;
         case "green":
           setModeToggle("green", isTruthy(value));
-          break;
-        case "mode":
-          setMode(Number(value));
           break;
       }
     });
@@ -564,7 +563,6 @@ function updateState(data) {
     cached.boost = mode === m.boost;
     cached.imemory = mode === m.imemory;
     cached.green = mode === m.green;
-    updates.mode = mode;
     updates.mode_label = modeLabel(mode, m);
     updates.boost = cached.boost;
     updates.imemory = cached.imemory;
@@ -678,7 +676,6 @@ async function setMode(newMode) {
         cached.target_temp = currentMaxTemp();
       }
       apiRef.updateDeviceState(deviceId, {
-        mode: newMode,
         mode_label: modeLabel(newMode, m),
         boost: cached.boost,
         imemory: cached.imemory,
@@ -705,7 +702,6 @@ function syncModeFlags(mode) {
 function restoreMode(mode) {
   syncModeFlags(mode);
   apiRef.updateDeviceState(deviceId, {
-    mode: mode,
     mode_label: modeLabel(mode, modeValues(variant)),
     boost: cached.boost,
     imemory: cached.imemory,

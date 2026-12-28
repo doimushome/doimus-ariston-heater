@@ -49,8 +49,17 @@ async function registrationContract() {
       !reg.capabilities.includes("power"),
       "must not declare `power` (hub reserves it as numeric watts)",
     );
+    assert(
+      !reg.capabilities.includes("mode"),
+      "must not declare the AC-style numeric `mode` capability",
+    );
     assert.strictEqual(reg.state.on, false);
     assert(!("power" in reg.state), "state publishes `on`, not `power`");
+    assert(!("mode" in reg.state), "state publishes `mode_label`, not `mode`");
+    assert(
+      typeof reg.state.mode_label === "string",
+      "state keeps the plain-language mode label",
+    );
 
     const powerRow = reg.metadata.ui.sections[0].rows.find(
       (r) => r.type === "toggle" && r.label === "Power",
@@ -64,9 +73,10 @@ async function registrationContract() {
         (u) =>
           Array.isArray(u.state._remove_state) &&
           u.state._remove_state.includes("power") &&
-          u.state._remove_state.includes("smart"),
+          u.state._remove_state.includes("smart") &&
+          u.state._remove_state.includes("mode"),
       ),
-      "clears the legacy `power` and `smart` state keys on registration",
+      "clears the legacy `power`, `smart` and `mode` state keys on registration",
     );
 
     // Let initialize() settle its offline rejection before clearing the retry timer.
