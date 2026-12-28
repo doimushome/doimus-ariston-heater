@@ -1,12 +1,12 @@
 {
   "name": "doimus-ariston-heater",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Doimus plugin for Ariston Velis/Lydos water heaters (Ariston NET)",
   "license": "MIT",
   "author": "Matteo Crippa",
   "main": "index.js",
   "scripts": {
-    "test": "node test/client.test.js && node test/consumption.test.js"
+    "test": "node test/client.test.js && node test/consumption.test.js && node test/contract.test.js"
   },
   "doimus": {
     "type": "native",

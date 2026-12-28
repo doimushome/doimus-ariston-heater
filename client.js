@@ -265,12 +265,12 @@ class AristonClient {
     // Normalize power to boolean — the Ariston API may return 1/0 (number),
     // true/false (boolean), or "1"/"0" (string) depending on device variant.
     const rawPower = raw.on ?? raw.power;
-    const power = isTruthy(rawPower);
+    const on = isTruthy(rawPower);
 
     return {
       currentTemp: raw.temp ?? raw.wtrTemp ?? raw.currentTemp,
       targetTemp: raw.reqTemp ?? raw.procReqTemp ?? raw.targetTemp,
-      power,
+      on,
       heatReq: raw.heatReq ?? raw.heatingReq,
       avShw: raw.avShw ?? raw.availableShowers,
       maxAvShw: raw.maxAvShw ?? raw.maxShw ?? raw.maxAvailableShowers,

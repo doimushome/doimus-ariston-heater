@@ -50,7 +50,7 @@ let maxTemp = 65;
 let maxTempGreen = 53;
 function defaultCached() {
   return {
-    power: false,
+    on: false,
     temperature: null,
     target_temp: null,
     heating_state: null,
@@ -85,7 +85,7 @@ let wheType = null;
 let pollInterval = 1800;
 
 function buildCapabilities() {
-  const caps = ["power", "target_temp", "heating_state", "mode"];
+  const caps = ["on", "target_temp", "heating_state", "mode"];
   const m = modeValues(variant);
   if (m.boost !== undefined) caps.push("boost");
   if (m.imemory !== undefined) caps.push("imemory");
@@ -120,7 +120,7 @@ function buildDescriptor() {
       unit: "celsius",
     },
     { type: "value", key: "mode_label", label: "Mode", format: "raw" },
-    { type: "toggle", key: "power", label: "Power" },
+    { type: "toggle", key: "on", label: "Power" },
   ];
   if (hasShowers) {
     rows.push({
@@ -156,7 +156,7 @@ function buildDescriptor() {
 
 function currentStateSnapshot() {
   const state = {
-    power: !!cached.power,
+    on: !!cached.on,
     heating_state: cached.heating_state ?? 0,
     temperature: cached.temperature ?? 0,
     target_temp: cached.target_temp ?? minTemp,
@@ -295,7 +295,7 @@ module.exports = {
         case "target_temp":
           setTargetTemp(Number(value));
           break;
-        case "power":
+        case "on":
           setPower(isTruthy(value));
           break;
         case "boost":
@@ -531,11 +531,11 @@ function updateState(data) {
   // Accept boolean, numeric 1/0, or truthy/falsy for power state.
   // Power is the device's "switched on" flag, kept distinct from heating_state
   // (which tracks the heating element actually running — see heatReq below).
-  if (data.power !== undefined && data.power !== null) {
-    const newPower = !!data.power;
-    if (cached.power !== newPower) {
-      cached.power = newPower;
-      updates.power = newPower;
+  if (data.on != null) {
+    const nextOn = !!data.on;
+    if (cached.on !== nextOn) {
+      cached.on = nextOn;
+      updates.on = nextOn;
     }
   }
 
@@ -620,25 +620,17 @@ async function setPower(on) {
   if (!client) return;
   log("info", "Setting power: " + (on ? "ON" : "OFF"));
 
-  const prev = cached.heating_state;
+  const prev = cached.on;
 
   await applyWithRollback(
     (pid, v) => client.setPower(pid, v, on),
     () => {
-      cached.heating_state = on ? 1 : 0;
-      cached.power = !!on;
-      apiRef.updateDeviceState(deviceId, {
-        power: cached.power,
-        heating_state: cached.heating_state,
-      });
+      cached.on = on;
+      apiRef.updateDeviceState(deviceId, { on: cached.on });
     },
     (e) => {
-      cached.heating_state = prev;
-      cached.power = prev === 1;
-      apiRef.updateDeviceState(deviceId, {
-        power: cached.power,
-        heating_state: prev,
-      });
+      cached.on = prev;
+      apiRef.updateDeviceState(deviceId, { on: prev });
       log("error", e ? "Set power failed: " + e.message : "Failed to set power");
     },
   );
