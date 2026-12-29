@@ -13,7 +13,7 @@ const MODES = {
 };
 
 function currentMaxTemp() {
-  return cached && cached.green ? Math.min(maxTemp, maxTempGreen) : maxTemp;
+  return cached.green ? Math.min(maxTemp, maxTempGreen) : maxTemp;
 }
 
 function modeValues(variant) {
@@ -328,15 +328,7 @@ module.exports = {
   setConfig(cfg) {
     config = cfg;
 
-    if (retryTimer) {
-      clearTimeout(retryTimer);
-      retryTimer = null;
-    }
-    if (refreshTimer) {
-      clearTimeout(refreshTimer);
-      refreshTimer = null;
-    }
-    stopPollTimer();
+    stopRefreshTimers();
 
     consecutiveFailures = 0;
     refreshInFlight = null;
@@ -360,15 +352,7 @@ module.exports = {
       clearTimeout(restartTimer);
       restartTimer = null;
     }
-    if (retryTimer) {
-      clearTimeout(retryTimer);
-      retryTimer = null;
-    }
-    if (refreshTimer) {
-      clearTimeout(refreshTimer);
-      refreshTimer = null;
-    }
-    stopPollTimer();
+    stopRefreshTimers();
     refreshInFlight = null;
     client = null;
   },
@@ -381,6 +365,18 @@ function stopPollTimer() {
     clearInterval(pollTimer);
     pollTimer = null;
   }
+}
+
+function stopRefreshTimers() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+  stopPollTimer();
 }
 
 function startPollTimer() {

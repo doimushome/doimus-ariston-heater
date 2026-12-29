@@ -1,12 +1,10 @@
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const { VariantStorage } = require("./storage");
+const { VariantStorage, dataDir } = require("./storage");
 const { setTimeout } = require("timers/promises");
 
 function sessionFile(cacheDir) {
-  const dir = cacheDir || process.env.DOIMUS_DATA || path.join(os.homedir(), ".doimus");
-  return path.join(dir, "doimus-ariston-session.json");
+  return path.join(cacheDir || dataDir(), "doimus-ariston-session.json");
 }
 
 const API_BASE = "https://www.ariston-net.remotethermo.com/api/v2/";
@@ -23,6 +21,10 @@ const VARIANTS = [
 // same shapes.
 function isTruthy(value) {
   return value == 1 || value === "true";
+}
+
+function plantKey(plant) {
+  return plant.gw || plant.gateway || plant.id || plant.plantId;
 }
 
 function ok(res) {
@@ -73,25 +75,20 @@ class AristonClient {
     };
     if (this.token) headers["ar.authToken"] = this.token;
 
-    const controller = new AbortController();
-    const timeoutId = global.setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
-
     let res;
     try {
       res = await fetch(API_BASE + url, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
       });
     } catch (e) {
-      clearTimeout(timeoutId);
-      if (e.name === "AbortError") {
+      if (e.name === "TimeoutError") {
         return { status: 0, statusText: "Timeout", data: null };
       }
       throw e;
     }
-    clearTimeout(timeoutId);
 
     // The vendor rejects an expired token with 401, and on some paths with a
     // bare 405 instead. login() no-ops while a token is set, so without
@@ -160,8 +157,7 @@ class AristonClient {
   async discoverPlantId() {
     const plants = await this.listPlants();
     if (plants.length === 0) return null;
-    const plant = plants[0];
-    return plant.gw || plant.gateway || plant.id || plant.plantId || null;
+    return plantKey(plants[0]) || null;
   }
 
   async discoverVariant(plantId) {
@@ -203,7 +199,7 @@ class AristonClient {
     const res = await this._request("GET", url);
     if (ok(res)) {
       if (!res.data || typeof res.data !== "object") return null;
-      return this._parsePlantData(res.data, variant);
+      return this._parsePlantData(res.data);
     }
     if (res.status === 429 || res.status >= 500) {
       this.log.warn("API transient error; returning cached data if available");
@@ -229,7 +225,7 @@ class AristonClient {
   async findPlant(plantId) {
     const plants = await this.listPlants();
     return (
-      plants.find((p) => (p.gw || p.gateway || p.id || p.plantId) === plantId) || null
+      plants.find((p) => plantKey(p) === plantId) || null
     );
   }
 
@@ -261,7 +257,7 @@ class AristonClient {
     return ok(res);
   }
 
-  _parsePlantData(raw, variant) {
+  _parsePlantData(raw) {
     // Normalize power to boolean — the Ariston API may return 1/0 (number),
     // true/false (boolean), or "1"/"0" (string) depending on device variant.
     const rawPower = raw.on ?? raw.power;
